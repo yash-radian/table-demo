@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>AG Charts Drag Selection Test</title>
+</head>
+<body>
+    <h1>AG Charts Drag Selection Test Page</h1>
+    <p>This page will auto-test the drag selection functionality.</p>
+    <div id="test-results"></div>
+    
+    <script>
+        // Auto-test script for AG Charts drag selection
+        function runTests() {
+            const results = document.getElementById('test-results');
+            
+            // Wait for page to load
+            setTimeout(() => {
+                console.log('🧪 Starting AG Charts drag selection tests...');
+                
+                // Find AG chart containers
+                const agChartContainers = document.querySelectorAll('.ag-chart-container');
+                console.log(`Found ${agChartContainers.length} AG chart containers`);
+                
+                if (agChartContainers.length === 0) {
+                    results.innerHTML = '❌ No AG chart containers found';
+                    return;
+                }
+                
+                let testsPassed = 0;
+                let testsTotal = 0;
+                
+                agChartContainers.forEach((container, index) => {
+                    console.log(`Testing chart ${index + 1}...`);
+                    testsTotal++;
+                    
+                    const chartDiv = container.querySelector('div[style*="position: relative"]');
+                    if (!chartDiv) {
+                        console.error(`Chart ${index + 1}: No chart div found`);
+                        return;
+                    }
+                    
+                    // Simulate drag selection
+                    const rect = chartDiv.getBoundingClientRect();
+                    const startX = rect.left + 100;
+                    const startY = rect.top + 100;
+                    const endX = rect.left + 200;
+                    const endY = rect.top + 200;
+                    
+                    // Create events
+                    const mouseDown = new MouseEvent('mousedown', {
+                        clientX: startX,
+                        clientY: startY,
+                        button: 0,
+                        bubbles: true
+                    });
+                    
+                    const mouseMove = new MouseEvent('mousemove', {
+                        clientX: endX,
+                        clientY: endY,
+                        bubbles: true
+                    });
+                    
+                    const mouseUp = new MouseEvent('mouseup', {
+                        clientX: endX,
+                        clientY: endY,
+                        button: 0,
+                        bubbles: true
+                    });
+                    
+                    // Dispatch events
+                    chartDiv.dispatchEvent(mouseDown);
+                    
+                    setTimeout(() => {
+                        document.dispatchEvent(mouseMove);
+                        
+                        setTimeout(() => {
+                            document.dispatchEvent(mouseUp);
+                            
+                            setTimeout(() => {
+                                // Check for selection indicators
+                                const selectionSpans = container.querySelectorAll('span');
+                                let hasSelection = false;
+                                
+                                selectionSpans.forEach(span => {
+                                    if (span.textContent.includes('Selected:')) {
+                                        hasSelection = true;
+                                    }
+                                });
+                                
+                                if (hasSelection) {
+                                    console.log(`✅ Chart ${index + 1}: Selection working`);
+                                    testsPassed++;
+                                } else {
+                                    console.log(`⚠️ Chart ${index + 1}: No selection detected`);
+                                }
+                                
+                                // Update results
+                                results.innerHTML = `
+                                    <h2>Test Results</h2>
+                                    <p>Tests Passed: ${testsPassed}/${testsTotal}</p>
+                                    <p>Status: ${testsPassed === testsTotal ? '✅ All tests passed!' : '⚠️ Some tests failed'}</p>
+                                `;
+                                
+                            }, 200);
+                        }, 100);
+                    }, 100);
+                });
+                
+            }, 2000);
+        }
+        
+        // Run tests when page loads
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', runTests);
+        } else {
+            runTests();
+        }
+    </script>
+    
+    <iframe src="http://localhost:3001" width="100%" height="800px" style="border: 1px solid #ccc; margin-top: 20px;"></iframe>
+</body>
+</html>
