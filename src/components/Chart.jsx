@@ -12,10 +12,18 @@ import
 		Title,
 		Tooltip,
 		Legend,
+		TimeScale,
 		ArcElement,
-	} from 'chart.js';
+} from 'chart.js';
 import { Chart as ReactChart } from 'react-chartjs-2';
+import 'chartjs-adapter-date-fns';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
+
+// Import specific chart components
+import { BarChart } from './charts/BarChart';
+import { LineChart } from './charts/LineChart';
+import { PieChart } from './charts/PieChart';
+import { ScatterChart } from './charts/ScatterChart';
 
 ChartJS.register(
 	CategoryScale,
@@ -27,6 +35,7 @@ ChartJS.register(
 	Tooltip,
 	Legend,
 	ArcElement,
+	TimeScale,
 	ChartDataLabels
 );
 
@@ -69,312 +78,9 @@ export function Chart({
 })
 {
 	const chartRef = useRef(null);
-	// Remove internal selected points state - now handled externally
 	const [isDragging, setIsDragging] = useState(false);
 	const [dragStart, setDragStart] = useState(null);
 	const [dragEnd, setDragEnd] = useState(null);
-
-	// Format data for Chart.js
-	const formatChartData = useCallback(() =>
-	{
-		if (!data || data.length === 0)
-		{
-			return { labels: [], datasets: [] };
-		}
-
-		// Handle array of arrays (multiple datasets)
-		if (Array.isArray(data) && Array.isArray(data[0]))
-		{
-			// For mixed chart types, use chartTypes array
-			if (chartTypes && Array.isArray(chartTypes))
-			{
-				const maxLength = Math.max(...data.map(arr => arr.length));
-				const labels = Array.from({ length: maxLength }, (_, index) => `Item ${index + 1}`);
-				
-				const result = {
-					labels: labels,
-					datasets: data.map((dataArray, datasetIndex) => {
-						const currentChartType = chartTypes[datasetIndex % chartTypes.length];
-						const datasetBorderColor = borderColors 
-							? (Array.isArray(borderColors) ? borderColors[datasetIndex % borderColors.length] : borderColors)
-							: colors[datasetIndex % colors.length];
-
-						// Base dataset configuration
-						const baseDataset = {
-							label: `Dataset ${datasetIndex + 1}`,
-							borderColor: datasetBorderColor,
-							borderWidth: borderWidth,
-							// Add hover styles if enabled
-							...(enableHoverStyles ? {
-								hoverBackgroundColor: hoverBackgroundColor || colors[datasetIndex % colors.length] + 'CC',
-								hoverBorderColor: hoverBorderColor || datasetBorderColor,
-								hoverBorderWidth: hoverBorderWidth || borderWidth + 1,
-							} : {})
-						};
-
-						// Configure based on chart type
-						if (currentChartType === 'scatter') {
-							// Convert to scatter data format
-							const scatterData = dataArray.map((value, index) => ({
-								x: index + 1,
-								y: value
-							}));
-
-							return {
-								...baseDataset,
-								type: 'scatter',
-								data: scatterData,
-								backgroundColor: dataArray.map((_, i) =>
-									selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : colors[datasetIndex % colors.length] + '80'
-								),
-								borderColor: dataArray.map((_, i) =>
-									selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : datasetBorderColor
-								),
-								pointRadius: dataArray.map((_, i) =>
-									selectedPoints.includes(`${datasetIndex}-${i}`) ? 8 : 5
-								),
-							};
-						} else {
-							// Bar, line, etc.
-							const dataset = {
-								...baseDataset,
-								type: currentChartType,
-								data: dataArray,
-							};
-
-							// Configure based on chart type
-							if (currentChartType === 'bar') {
-								// For bar charts, set backgroundColor as array for individual bar selection
-								dataset.backgroundColor = dataArray.map((_, i) =>
-									selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : colors[datasetIndex % colors.length]
-								);
-								dataset.borderColor = dataArray.map((_, i) =>
-									selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : datasetBorderColor
-								);
-							} else {
-								// For line/scatter charts, set point styles
-								dataset.backgroundColor = colors[datasetIndex % colors.length] + '20';
-								dataset.fill = false;
-								dataset.pointBackgroundColor = dataArray.map((_, i) =>
-									selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : colors[datasetIndex % colors.length]
-								);
-								dataset.pointBorderColor = dataArray.map((_, i) =>
-									selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : datasetBorderColor
-								);
-								dataset.pointRadius = dataArray.map((_, i) =>
-									selectedPoints.includes(`${datasetIndex}-${i}`) ? 8 : 4
-								);
-							}
-
-							return dataset;
-						}
-					})
-				};
-				
-				return result;
-			}
-			else if (chartType === 'scatter')
-			{
-				// For scatter charts with multiple datasets
-				return {
-					datasets: data.map((dataArray, datasetIndex) => {
-						const scatterData = dataArray.map((value, index) => ({
-							x: index + 1,
-							y: value
-						}));
-						
-						const datasetBorderColor = borderColors 
-							? (Array.isArray(borderColors) ? borderColors[datasetIndex % borderColors.length] : borderColors)
-							: colors[datasetIndex % colors.length];
-
-						return {
-							label: `Dataset ${datasetIndex + 1}`,
-							data: scatterData,
-							backgroundColor: dataArray.map((_, i) =>
-								selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : colors[datasetIndex % colors.length] + '80'
-							),
-							borderColor: dataArray.map((_, i) =>
-								selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : datasetBorderColor
-							),
-							pointRadius: dataArray.map((_, i) =>
-								selectedPoints.includes(`${datasetIndex}-${i}`) ? 8 : 5
-							),
-							borderWidth: borderWidth,
-						};
-					})
-				};
-			}
-			else
-			{
-				// For line charts with multiple datasets
-				const maxLength = Math.max(...data.map(arr => arr.length));
-				const labels = Array.from({ length: maxLength }, (_, index) => `Item ${index + 1}`);
-				
-				return {
-					labels: labels,
-					datasets: data.map((dataArray, datasetIndex) => {
-						const datasetBorderColor = borderColors 
-							? (Array.isArray(borderColors) ? borderColors[datasetIndex % borderColors.length] : borderColors)
-							: colors[datasetIndex % colors.length];
-
-						return {
-							label: `Dataset ${datasetIndex + 1}`,
-							data: dataArray,
-							backgroundColor: colors[datasetIndex % colors.length] + '80',
-							borderColor: datasetBorderColor,
-							borderWidth: borderWidth,
-							pointBackgroundColor: dataArray.map((_, i) =>
-								selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : colors[datasetIndex % colors.length]
-							),
-							pointBorderColor: dataArray.map((_, i) =>
-								selectedPoints.includes(`${datasetIndex}-${i}`) ? selectionColor : datasetBorderColor
-							),
-							pointRadius: dataArray.map((_, i) =>
-								selectedPoints.includes(`${datasetIndex}-${i}`) ? 8 : 4
-							),
-						};
-					})
-				};
-			}
-		}
-
-		// Handle simple array of numbers
-		if (Array.isArray(data) && typeof data[0] === 'number')
-		{
-			// For scatter charts, convert numbers to {x, y} format
-			if (chartType === 'scatter')
-			{
-				const scatterData = data.map((value, index) => ({
-					x: index + 1,
-					y: value
-				}));
-
-
-				const singleBorderColor = borderColors 
-					? (Array.isArray(borderColors) ? borderColors[0] : borderColors)
-					: colors[0];
-
-				return {
-					datasets: [{
-						label: title || 'Dataset 1',
-						data: scatterData,
-						backgroundColor: data.map((_, i) =>
-							selectedPoints.includes(`0-${i}`) ? selectionColor : colors[0] + '80'
-						),
-						borderColor: data.map((_, i) =>
-							selectedPoints.includes(`0-${i}`) ? selectionColor : singleBorderColor
-						),
-						pointRadius: data.map((_, i) =>
-							selectedPoints.includes(`0-${i}`) ? 8 : 5
-						),
-						borderWidth: borderWidth,
-						// Add hover styles if enabled
-						...(enableHoverStyles ? {
-							hoverBackgroundColor: hoverBackgroundColor || colors[0] + 'CC',
-							hoverBorderColor: hoverBorderColor || singleBorderColor,
-							hoverBorderWidth: hoverBorderWidth || borderWidth + 1,
-							pointHoverRadius: 8,
-						} : {})
-					}]
-				};
-			}
-
-			// For other chart types (line, bar, etc.)
-			const singleBorderColor = borderColors 
-				? (Array.isArray(borderColors) ? borderColors[0] : borderColors)
-				: colors[0];
-
-			return {
-				labels: data.map((_, index) => `Item ${index + 1}`),
-				datasets: [{
-					label: title || 'Dataset 1',
-					data: data,
-					backgroundColor: chartType === 'pie' || chartType === 'doughnut'
-						? data.map((_, i) => 
-							selectedPoints.includes(`0-${i}`) ? selectionColor : colors[i % colors.length]
-						)
-						: colors[0] + '80',
-					// Add pie chart slice cutout effect for selected items
-					...(chartType === 'pie' || chartType === 'doughnut' ? {
-						offset: data.map((_, i) => 
-							selectedPoints.includes(`0-${i}`) ? 10 : 0
-						)
-					} : {}),
-					borderColor: singleBorderColor,
-					borderWidth: borderWidth,
-					pointBackgroundColor: data.map((_, i) =>
-						selectedPoints.includes(`0-${i}`) ? selectionColor : colors[0]
-					),
-					pointBorderColor: data.map((_, i) =>
-						selectedPoints.includes(`0-${i}`) ? selectionColor : singleBorderColor
-					),
-					pointRadius: data.map((_, i) =>
-						selectedPoints.includes(`0-${i}`) ? 8 : 4
-					),
-					// Add hover styles if enabled
-					...(enableHoverStyles ? {
-						hoverBackgroundColor: hoverBackgroundColor || (chartType === 'pie' || chartType === 'doughnut' 
-							? colors.map(color => color + 'CC') 
-							: colors[0] + 'CC'),
-						hoverBorderColor: hoverBorderColor || singleBorderColor,
-						hoverBorderWidth: hoverBorderWidth || borderWidth + 1,
-						pointHoverRadius: 6,
-					} : {})
-				}]
-			};
-		}
-
-		// Handle object with labels and datasets
-		if (data.labels && data.datasets)
-		{
-			return {
-				labels: data.labels,
-				datasets: data.datasets.map((dataset, index) => {
-					const datasetBorderColor = dataset.borderColor || 
-						(borderColors 
-							? (Array.isArray(borderColors) ? borderColors[index % borderColors.length] : borderColors)
-							: colors[index % colors.length]);
-
-					return {
-						...dataset,
-						backgroundColor: (chartType === 'pie' || chartType === 'doughnut')
-							? dataset.data?.map((_, i) => 
-								selectedPoints.includes(`${index}-${i}`) ? selectionColor : 
-								(Array.isArray(dataset.backgroundColor) ? dataset.backgroundColor[i] : colors[i % colors.length])
-							) || colors.slice(0, dataset.data.length)
-							: (chartType === 'bar' || chartTypes?.[index] === 'bar')
-								? dataset.data?.map((_, i) =>
-									selectedPoints.includes(`${index}-${i}`) ? selectionColor : (dataset.backgroundColor || colors[index % colors.length])
-								)
-								: dataset.backgroundColor || colors[index % colors.length] + '80',
-						// Add pie chart slice cutout effect for selected items
-						...(chartType === 'pie' || chartType === 'doughnut' ? {
-							offset: dataset.data?.map((_, i) => 
-								selectedPoints.includes(`${index}-${i}`) ? 10 : 0
-							) || []
-						} : {}),
-						borderColor: (chartType === 'bar' || chartTypes?.[index] === 'bar')
-							? dataset.data?.map((_, i) =>
-								selectedPoints.includes(`${index}-${i}`) ? selectionColor : datasetBorderColor
-							)
-							: datasetBorderColor,
-						borderWidth: dataset.borderWidth || borderWidth,
-						pointBackgroundColor: dataset.data?.map((_, i) =>
-							selectedPoints.includes(`${index}-${i}`) ? selectionColor : colors[index % colors.length]
-						),
-						pointBorderColor: dataset.data?.map((_, i) =>
-							selectedPoints.includes(`${index}-${i}`) ? selectionColor : datasetBorderColor
-						),
-						pointRadius: dataset.data?.map((_, i) =>
-							selectedPoints.includes(`${index}-${i}`) ? 8 : 4
-						),
-					};
-				})
-			};
-		}
-
-		return { labels: [], datasets: [] };
-	}, [data, colors, borderColors, borderWidth, chartType, chartTypes, title, selectedPoints]);
 
 	// Chart options
 	const chartOptions = {
@@ -393,7 +99,8 @@ export function Chart({
 			tooltip: {
 				enabled: (chartType === 'pie' || chartType === 'doughnut'),
 				callbacks: (chartType === 'pie' || chartType === 'doughnut') ? {
-					label: (context) => {
+					label: (context) =>
+					{
 						const dataset = context.dataset;
 						const total = dataset.data.reduce((sum, value) => sum + value, 0);
 						const percentage = ((context.parsed / total) * 100).toFixed(1);
@@ -410,8 +117,10 @@ export function Chart({
 					weight: 'bold',
 					size: 12
 				},
-				formatter: (value, context) => {
-					if (showPiePercentages) {
+				formatter: (value, context) =>
+				{
+					if (showPiePercentages)
+					{
 						const dataset = context.dataset;
 						const total = dataset.data.reduce((sum, val) => sum + val, 0);
 						const percentage = ((value / total) * 100).toFixed(1);
@@ -466,7 +175,8 @@ export function Chart({
 			? selectedPoints.filter(id => id !== pointId)
 			: [...selectedPoints, pointId];
 
-		if (onSelectionChange) {
+		if (onSelectionChange)
+		{
 			updateSelectionCallback(newSelectedPoints);
 		}
 	}
@@ -476,29 +186,21 @@ export function Chart({
 	{
 		if (onSelectionChange)
 		{
-			const chartData = formatChartData();
 			const selectedData = newSelectedPoints.map(id =>
 			{
 				const [dsIndex, pointIndex] = id.split('-').map(Number);
-				const dataset = chartData.datasets[dsIndex];
-
-				if (!dataset || !dataset.data || dataset.data[pointIndex] === undefined)
-				{
-					return null;
-				}
-
 				return {
 					datasetIndex: dsIndex,
 					pointIndex: pointIndex,
-					value: dataset.data[pointIndex],
-					label: chartData.labels ? chartData.labels[pointIndex] : `Point ${pointIndex + 1}`,
-					datasetLabel: dataset.label || 'Dataset'
+					value: data[pointIndex] || data.datasets?.[dsIndex]?.data?.[pointIndex],
+					label: data.labels?.[pointIndex] || `Point ${pointIndex + 1}`,
+					datasetLabel: data.datasets?.[dsIndex]?.label || 'Dataset'
 				};
-			}).filter(Boolean); // Remove null entries
+			}).filter(Boolean);
 
 			onSelectionChange(selectedData);
 		}
-	}, [onSelectionChange, formatChartData]);
+	}, [onSelectionChange, data]);
 
 	// Handle mouse down for drag selection
 	const handleMouseDown = useCallback((event) =>
@@ -565,11 +267,10 @@ export function Chart({
 			};
 
 			const chart = chartRef.current;
-			const chartData = formatChartData();
 			const newSelectedPointIds = [];
 
 			// Check each point to see if it's within the selection rectangle
-			chartData.datasets.forEach((dataset, datasetIndex) =>
+			chart.data.datasets.forEach((dataset, datasetIndex) =>
 			{
 				dataset.data.forEach((_, index) =>
 				{
@@ -606,7 +307,8 @@ export function Chart({
 				? [...new Set([...selectedPoints, ...newSelectedPointIds])]
 				: newSelectedPointIds;
 
-			if (onSelectionChange) {
+			if (onSelectionChange)
+			{
 				updateSelectionCallback(finalSelectedPoints);
 			}
 
@@ -637,7 +339,7 @@ export function Chart({
 			document.removeEventListener('mouseup', handleMouseUp);
 			document.removeEventListener('keydown', handleKeyDown);
 		};
-	}, [enableSelection, dragStart, isDragging, dragEnd, selectedPoints, updateSelectionCallback, formatChartData]);
+	}, [enableSelection, dragStart, isDragging, dragEnd, selectedPoints, updateSelectionCallback]);
 
 	// Clear selection
 	const clearSelection = () =>
@@ -648,7 +350,117 @@ export function Chart({
 		}
 	};
 
-	const chartData = formatChartData();
+	// Determine which chart component to render
+	const renderChart = () =>
+	{
+		const commonProps = {
+			chartRef,
+			data,
+			colors,
+			borderColors,
+			borderWidth,
+			selectedPoints,
+			selectionColor,
+			enableHoverStyles,
+			hoverBackgroundColor,
+			hoverBorderColor,
+			hoverBorderWidth,
+			title,
+			chartOptions,
+			handleMouseDown,
+			enableSelection,
+			isDragging,
+			dragStart,
+			dragEnd,
+			height,
+			width
+		};
+
+		// Special case for Gantt charts - simple horizontal bar chart
+		if (title?.includes('Gantt') || title?.includes('Timeline'))
+		{
+			console.log('Rendering Gantt chart with data:', data);
+			
+			// Simple horizontal bar chart options
+			const ganttOptions = {
+				indexAxis: 'y', // Make bars horizontal
+				responsive: true,
+				maintainAspectRatio: false,
+				plugins: {
+					legend: { display: false },
+					datalabels: { display: false },
+					title: {
+						display: !!title,
+						text: title,
+						font: { size: 16, weight: 'bold' }
+					}
+				},
+				scales: {
+					x: {
+						beginAtZero: true,
+						grid: { display: true, color: '#F3F4F6' },
+						ticks: { color: '#6B7280' },
+						title: { display: true, text: 'Duration (Days)', color: '#374151' }
+					},
+					y: {
+						type: 'category',
+						grid: { display: false },
+						ticks: { color: '#374151' }
+					}
+				},
+				elements: {
+					bar: {
+						borderRadius: 4,
+					}
+				}
+			};
+			
+			console.log('Gantt options:', ganttOptions);
+			console.log('About to render ReactChart');
+			
+			return (
+				<div 
+					style={{ height, width, position: 'relative' }}
+					onMouseDown={handleMouseDown}
+					className={enableSelection ? 'cursor-crosshair' : ''}
+				>
+					<ReactChart
+						ref={chartRef}
+						type="bar"
+						data={data}
+						options={ganttOptions}
+					/>
+				</div>
+			);
+		}
+
+		switch (chartType.toLowerCase())
+		{
+			case 'bar':
+				return <BarChart {...commonProps} />;
+			case 'line':
+			case 'area':
+				return <LineChart {...commonProps} />;
+			case 'pie':
+				return <PieChart
+					{...commonProps}
+					chartType="pie"
+					showPieLabels={showPieLabels}
+					showPiePercentages={showPiePercentages}
+				/>;
+			case 'doughnut':
+				return <PieChart
+					{...commonProps}
+					chartType="doughnut"
+					showPieLabels={showPieLabels}
+					showPiePercentages={showPiePercentages}
+				/>;
+			case 'scatter':
+				return <ScatterChart {...commonProps} />;
+			default:
+				return <LineChart {...commonProps} />;
+		}
+	};
 
 	return (
 		<div className="chart-container">
@@ -666,34 +478,7 @@ export function Chart({
 				</div>
 			)}
 
-			<div
-				style={{ height, width, position: 'relative' }}
-				onMouseDown={handleMouseDown}
-				className={enableSelection ? 'cursor-crosshair' : ''}
-			>
-				<ReactChart
-					ref={chartRef}
-					type={chartType}
-					data={chartData}
-					options={chartOptions}
-				/>
-
-				{/* Drag Selection Rectangle */}
-				{isDragging && dragStart && dragEnd && enableSelection && (
-					<div
-						className="absolute border-2 border-blue-500 bg-blue-100 pointer-events-none"
-						style={{
-							left: Math.min(dragStart.x, dragEnd.x),
-							top: Math.min(dragStart.y, dragEnd.y),
-							width: Math.abs(dragEnd.x - dragStart.x),
-							height: Math.abs(dragEnd.y - dragStart.y),
-							backgroundColor: 'rgba(59, 130, 246, 0.1)',
-							borderStyle: 'dashed',
-							zIndex: 1000,
-						}}
-					/>
-				)}
-			</div>
+			{renderChart()}
 		</div>
 	);
 }

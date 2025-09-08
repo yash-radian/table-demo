@@ -8,7 +8,7 @@ export default function ChartJSDemo()
 	// State to store selected data from charts
 	const [selectedChartData, setSelectedChartData] = useState([]);
 	const [lastSelectionSource, setLastSelectionSource] = useState('');
-	
+
 	// Individual selection states for each chart
 	const [barChartSelection, setBarChartSelection] = useState([]);
 	const [lineChartSelection, setLineChartSelection] = useState([]);
@@ -23,7 +23,8 @@ export default function ChartJSDemo()
 	const [colorDemoSelection, setColorDemoSelection] = useState([]);
 
 	// Generic function to create selection handlers
-	const createSelectionHandler = (setSelection, chartName) => (newSelectedPoints) => {
+	const createSelectionHandler = (setSelection, chartName) => (newSelectedPoints) =>
+	{
 		setSelection(newSelectedPoints);
 		// Convert to data format for display
 		const selectedData = newSelectedPoints.map(pointId => ({
@@ -35,12 +36,14 @@ export default function ChartJSDemo()
 	};
 
 	// Generic function to create clear handlers
-	const createClearHandler = (setSelection) => () => {
+	const createClearHandler = (setSelection) => () =>
+	{
 		setSelection([]);
 	};
 
 	// Function to clear all selections
-	const clearAllSelections = () => {
+	const clearAllSelections = () =>
+	{
 		setBarChartSelection([]);
 		setLineChartSelection([]);
 		setMultiLineSelection([]);
@@ -96,22 +99,14 @@ export default function ChartJSDemo()
 		}]
 	};
 
-	// Gantt chart data - using stacked horizontal bars to show task timelines
+	// Gantt chart data - project development timeline
 	const ganttChartData = {
-		labels: ['Task 1: Planning', 'Task 2: Design', 'Task 3: Development', 'Task 4: Testing', 'Task 5: Deployment'],
+		labels: ['Requirements Analysis', 'UI/UX Design', 'Backend Development', 'Frontend Development', 'Testing & QA', 'Deployment'],
 		datasets: [{
-			label: 'Lead Time', // Empty space before task starts
-			data: [0, 4, 9, 19, 24], // Days before task starts
-			backgroundColor: 'transparent',
-			borderWidth: 0,
-			barThickness: 30,
-		}, {
-			label: 'Task Duration',
-			data: [7, 8, 16, 9, 6], // Actual task duration
-			backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'],
-			borderColor: ['#2563EB', '#059669', '#D97706', '#DC2626', '#7C3AED'],
-			borderWidth: 2,
-			barThickness: 30,
+			label: 'Project Timeline',
+			data: [12, 18, 25, 20, 15, 8], // Duration in days
+			backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6', '#06B6D4'],
+			borderRadius: 4,
 		}]
 	};
 
@@ -126,18 +121,22 @@ export default function ChartJSDemo()
 
 	// Custom tooltip for food pricing
 	const foodCustomTooltip = {
-		title: (context) => {
+		title: (context) =>
+		{
 			return `🍽️ ${context[0]?.label || ''}`;
 		},
-		label: (context, tooltipData) => {
+		label: (context, tooltipData) =>
+		{
 			const itemName = context.label;
 			const price = context.parsed;
 			return `💰 Price: $${price.toFixed(2)}`;
 		},
-		afterLabel: (context, tooltipData) => {
+		afterLabel: (context, tooltipData) =>
+		{
 			const itemName = context.label;
 			const itemInfo = tooltipData?.[itemName];
-			if (itemInfo) {
+			if (itemInfo)
+			{
 				return [
 					`🔥 Calories: ${itemInfo.calories}`,
 					`⭐ Rating: ${itemInfo.rating}/5`,
@@ -158,6 +157,14 @@ export default function ChartJSDemo()
 							<h1 className="text-3xl font-bold text-gray-900">
 								Chart.js Analytics Dashboard
 							</h1>
+						</div>
+						<div className="flex space-x-4">
+							<button
+								onClick={() => window.location.href = '/performance'}
+								className="px-4 py-2 bg-green-500 hover:bg-green-600 text-white rounded-lg transition-colors"
+							>
+								Performance Test
+							</button>
 						</div>
 					</div>
 				</div>
@@ -185,7 +192,7 @@ export default function ChartJSDemo()
 							</pre>
 						</div>
 						<p className="text-sm text-gray-600 mt-3">
-							💡 Tip: Selection state is now managed externally. 
+							💡 Tip: Selection state is now managed externally.
 							Click "Clear All Selections" to reset all chart selections at once.
 						</p>
 					</div>
@@ -481,25 +488,33 @@ const customTooltip = {
 					{/* 10. Gantt Chart Example */}
 					<LiveCodeEditor
 						title="10. Gantt Chart (Project Timeline)"
-						description="Stacked horizontal bar chart displaying project timeline with task dependencies"
+						description="Interactive project timeline showing development phases with actual dates on timeline"
 						initialData={{ ...ganttChartData, title: "Gantt Chart Timeline" }}
 						selectedPoints={ganttChartSelection}
 						onSelectionChange={createSelectionHandler(setGanttChartSelection, 'Gantt Chart')}
 						onClearSelection={createClearHandler(setGanttChartSelection)}
-						initialCode={`// Gantt chart - horizontal timeline with tasks listed vertically
+						initialCode={`// Gantt chart - project development timeline with date-based timeline
 const ganttData = {
-  labels: ['Task 1: Planning', 'Task 2: Design', 'Task 3: Development', 'Task 4: Testing', 'Task 5: Deployment'],
+  labels: [
+    'Requirements Analysis',
+    'UI/UX Design', 
+    'Backend Development',
+    'Frontend Development',
+    'Testing & QA',
+    'Deployment'
+  ],
   datasets: [{
-    label: 'Lead Time', // Empty space before task starts
-    data: [0, 4, 9, 19, 24], // Days before task starts
-    backgroundColor: 'transparent',
-    borderWidth: 0,
-  }, {
-    label: 'Task Duration',
-    data: [7, 8, 16, 9, 6], // Actual task duration in days
-    backgroundColor: ['#3B82F6', '#10B981', '#F59E0B', '#EF4444', '#8B5CF6'],
-    borderColor: ['#2563EB', '#059669', '#D97706', '#DC2626', '#7C3AED'],
-    borderWidth: 2,
+    label: 'Project Timeline',
+    data: [12, 18, 25, 20, 15, 8], // Duration in days
+    backgroundColor: [
+      '#3B82F6', // Blue - Requirements
+      '#10B981', // Green - Design  
+      '#F59E0B', // Orange - Backend
+      '#EF4444', // Red - Frontend
+      '#8B5CF6', // Purple - Testing
+      '#06B6D4'  // Cyan - Deployment
+    ],
+    borderRadius: 4,
   }]
 };
 
@@ -507,8 +522,8 @@ const ganttData = {
   chartType="bar"
   data={ganttData}
   title="Gantt Chart Timeline"
-  xlabel="Project Days (0-30)"
-  ylabel="Project Tasks"
+  xlabel="Project Timeline (Dates)"
+  ylabel="Development Phases"
   enableSelection={true}
   selectionColor="#DC2626"
   height={400}
